@@ -1,0 +1,69 @@
+version: '3.8'
+
+networks:
+  iot_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24
+
+services:
+
+  iot1:
+    image: alpine
+    container_name: iot1
+    command: sh -c "while true; do echo 'iot1 sending data' | nc server 9000; sleep 2; done"
+    networks:
+      iot_net:
+        ipv4_address: 192.168.100.10
+
+  iot2:
+    image: alpine
+    container_name: iot2
+    command: sh -c "while true; do echo 'iot2 sending data' | nc server 9000; sleep 2; done"
+    networks:
+      iot_net:
+        ipv4_address: 192.168.100.11
+
+  iot3:
+    image: alpine
+    container_name: iot3
+    command: sh -c "while true; do echo 'iot3 sending data' | nc server 9000; sleep 2; done"
+    networks:
+      iot_net:
+        ipv4_address: 192.168.100.12
+
+  server:
+    image: alpine
+    container_name: server
+    command: sh -c "apk add --no-cache netcat-openbsd && nc -lk -p 9000"
+    networks:
+      iot_net:
+        ipv4_address: 192.168.100.20
+
+  sniffer:
+    build: ./sniffer
+    container_name: sniffer
+    networks:
+      iot_net:
+        ipv4_address: 192.168.100.30
+    privileged: true
+
+  dashboard:
+    build: ./dashboard
+    container_name: dashboard
+    ports:
+      - "5002:5002"
+    networks:
+      - iot-lan
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - dashboard
+    networks:
+      - iot-lan
