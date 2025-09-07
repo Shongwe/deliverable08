@@ -1,7 +1,7 @@
 version: '3.8'
 
 networks:
-  iot_net:
+  iot-lan:
     driver: bridge
     ipam:
       config:
@@ -10,44 +10,63 @@ networks:
 services:
 
   iot1:
-    image: alpine
+    build: ./iot-device
     container_name: iot1
-    command: sh -c "while true; do echo 'iot1 sending data' | nc server 9000; sleep 2; done"
+    environment:
+      - DEVICE_NAME=iot1
     networks:
-      iot_net:
+      iot-lan:
         ipv4_address: 192.168.100.10
+    restart: always
 
   iot2:
-    image: alpine
+    build: ./iot-device
     container_name: iot2
-    command: sh -c "while true; do echo 'iot2 sending data' | nc server 9000; sleep 2; done"
+    environment:
+      - DEVICE_NAME=iot2
     networks:
-      iot_net:
+      iot-lan:
         ipv4_address: 192.168.100.11
+    restart: always
 
   iot3:
-    image: alpine
+    build: ./iot-device
     container_name: iot3
-    command: sh -c "while true; do echo 'iot3 sending data' | nc server 9000; sleep 2; done"
+    environment:
+      - DEVICE_NAME=iot3
     networks:
-      iot_net:
+      iot-lan:
         ipv4_address: 192.168.100.12
+    restart: always
 
-  server:
-    image: alpine
-    container_name: server
-    command: sh -c "apk add --no-cache netcat-openbsd && nc -lk -p 9000"
+  iot-temp:
+    build: ./iot-device
+    container_name: iot-temp
+    environment:
+      - DEVICE_NAME=iot-temp
     networks:
-      iot_net:
-        ipv4_address: 192.168.100.20
+      iot-lan:
+        ipv4_address: 192.168.100.13
+    restart: always
+
+  iot-server:
+    build: ./iot-server
+    container_name: iot-server
+    ports:
+      - "8080:8080"
+    networks:
+      iot-lan:
+        ipv4_address: 192.168.100.21
+    restart: always
 
   sniffer:
     build: ./sniffer
     container_name: sniffer
     networks:
-      iot_net:
+      iot-lan:
         ipv4_address: 192.168.100.30
     privileged: true
+    restart: always
 
   dashboard:
     build: ./dashboard
@@ -55,7 +74,8 @@ services:
     ports:
       - "5002:5002"
     networks:
-      - iot-lan
+      iot-lan:
+        ipv4_address: 192.168.100.40
     restart: always
 
   frontend:
@@ -66,4 +86,23 @@ services:
     depends_on:
       - dashboard
     networks:
-      - iot-lan
+      iot-lan:
+        ipv4_address: 192.168.100.50
+    restart: always
+
+  attacker:
+    build: ./attacker
+    container_name: attacker
+    command: bash
+    networks:
+      iot-lan:
+        ipv4_address: 192.168.100.99
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    privileged: true
+    security_opt:
+      - seccomp=unconfined
+    stdin_open: true
+    tty: true
+    restart: "no"
